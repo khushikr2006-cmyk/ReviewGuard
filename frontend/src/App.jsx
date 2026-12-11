@@ -7,22 +7,64 @@ import {
   History,
   Upload,
   Brain,
+  CheckCircle,
+  AlertTriangle,
+  Activity,
+  BarChart3,
   Globe,
   Scale,
   Sparkles,
+  FileText,
+  Download,
+  Printer,
   RefreshCw,
-  Trash2
+  Star,
+  Info,
+  Layers,
+  Sliders,
+  Filter,
+  CheckCircle2,
+  ExternalLink,
+  HelpCircle,
+  TrendingUp,
+  Award
 } from "lucide-react";
 
 const API = import.meta.env.VITE_API_URL || "http://localhost:5000";
 
 const sampleProducts = [
-  { id: 1, product: "Samsung Galaxy Smartphone", category: "Electronics", rating: 5, review: "The camera quality is excellent. Battery lasts all day and the display is beautiful. Very happy with this purchase." },
-  { id: 2, product: "Wireless Bluetooth Headphones", category: "Electronics", rating: 5, review: "Amazing amazing amazing! Best product ever! Buy now! Everyone must buy this unbelievable product!" },
-  { id: 3, product: "HP Laptop", category: "Computers", rating: 2, review: "The laptop becomes very hot after one hour of use. The fan is noisy and battery backup is disappointing." },
-  { id: 4, product: "Smart Watch", category: "Wearables", rating: 5, review: "Fantastic fantastic fantastic! Five stars! Perfect product! Best deal ever! Must buy immediately!" },
-  { id: 5, product: "Face Moisturizer", category: "Skincare", rating: 4, review: "I have been using this moisturizer for three weeks. It absorbs quickly and does not feel greasy. Good value." },
-  { id: 6, product: "Running Shoes", category: "Fashion", rating: 4, review: "Comfortable shoes for daily walking. The size fits correctly, although the sole is slightly stiff." }
+  {
+    id: 1,
+    product: "Samsung Galaxy Smartphone",
+    category: "Electronics",
+    rating: 5,
+    review: "The camera quality is excellent. Battery lasts all day and the display is beautiful. Very happy with this purchase.",
+    type: "Genuine"
+  },
+  {
+    id: 2,
+    product: "Wireless Bluetooth Headphones",
+    category: "Electronics",
+    rating: 5,
+    review: "Amazing amazing amazing! Best product ever! Buy now! Everyone must buy this unbelievable product!",
+    type: "Fake"
+  },
+  {
+    id: 3,
+    product: "HP Laptop",
+    category: "Computers",
+    rating: 2,
+    review: "The laptop becomes very hot after one hour of use. The fan is noisy and battery backup is disappointing.",
+    type: "Genuine"
+  },
+  {
+    id: 4,
+    product: "Smart Watch",
+    category: "Wearables",
+    rating: 5,
+    review: "Fantastic fantastic fantastic! Five stars! Perfect product! Best deal ever! Must buy immediately!",
+    type: "Fake"
+  }
 ];
 
 const runLocalFallback = (text, rating = 5, product = "General Product", category = "General") => {
@@ -37,29 +79,45 @@ const runLocalFallback = (text, rating = 5, product = "General Product", categor
   const isFake = matched.length > 0 || exclamations >= 3;
   const confidence = isFake ? 94.6 : 89.2;
 
-  let comp = 0.25;
-  if (t.includes("great") || t.includes("excellent") || t.includes("amazing") || t.includes("happy")) comp = 0.82;
-  else if (t.includes("poor") || t.includes("terrible") || t.includes("disappointing") || t.includes("hot") || t.includes("scam")) comp = -0.71;
+  let pos = 20, neg = 10, neu = 70, comp = 0.25;
+  if (t.includes("great") || t.includes("excellent") || t.includes("amazing") || t.includes("happy")) {
+    pos = 65; neu = 30; neg = 5; comp = 0.82;
+  } else if (t.includes("poor") || t.includes("terrible") || t.includes("disappointing") || t.includes("hot") || t.includes("scam")) {
+    pos = 5; neu = 35; neg = 60; comp = -0.71;
+  }
 
   const reasons = [];
   if (matched.length) reasons.push(`Contains high-urgency promotional phrasing: "${matched[0]}"`);
   if (exclamations >= 3) reasons.push(`Excessive punctuation density (${exclamations} exclamation marks).`);
-  if (isFake) reasons.push("Lacks specific product usage details and technical pros/cons.");
-  else reasons.push("Balanced sentence structure containing contextual product experience.");
-  if ((rating === 5 && comp < -0.3) || (rating <= 2 && comp > 0.6)) {
-    reasons.push("Star rating contradicts the emotional tone of the text.");
-  }
+  if (isFake) reasons.push("Lacks specific product usage details and balanced pros/cons.");
+  else reasons.push("Balanced sentence structure with contextual product experience.");
+
+  const mismatch = (rating === 5 && comp < -0.3) || (rating <= 2 && comp > 0.6);
+  if (mismatch) reasons.push("Star rating contradicts the emotional tone of the text.");
 
   return {
     prediction: isFake ? "Fake" : "Genuine",
     confidence,
-    review_trust_score: isFake ? Number((100 - confidence).toFixed(1)) : confidence,
+    review_trust_score: isFake ? +(100 - confidence).toFixed(1) : confidence,
     review: text,
-    product_name: product || "General Product",
+    product_name: product,
     category,
-    rating: Number(rating),
-    sentiment: { label: comp > 0.05 ? "Positive" : comp < -0.05 ? "Negative" : "Neutral" },
-    explanation: { reasons },
+    rating,
+    sentiment: {
+      label: comp > 0.05 ? "Positive" : comp < -0.05 ? "Negative" : "Neutral",
+      compound: comp,
+      pos,
+      neu,
+      neg
+    },
+    explanation: {
+      reasons,
+      detected_patterns: matched,
+      exclamation_count: exclamations,
+      specificity_score: isFake ? 35 : 82,
+      word_count: text.trim().split(/\s+/).length,
+      rating_mismatch: mismatch
+    },
     timestamp: new Date().toLocaleTimeString()
   };
 };
@@ -69,56 +127,95 @@ export default function App() {
   const [backendActive, setBackendActive] = useState(false);
   const [loading, setLoading] = useState(false);
 
-  // Single Detect
+  // Single Detect State
   const [review, setReview] = useState("");
   const [productName, setProductName] = useState("");
   const [category, setCategory] = useState("Electronics");
   const [rating, setRating] = useState(5);
   const [result, setResult] = useState(null);
 
-  // Bulk
+  // Bulk Upload State
   const [bulkText, setBulkText] = useState("");
   const [bulkResults, setBulkResults] = useState([]);
   const [bulkFilter, setBulkFilter] = useState("all");
   const fileInputRef = useRef(null);
 
-  // URL Check
+  // URL Analysis State
   const [productUrl, setProductUrl] = useState("");
-  const [urlResult, setUrlResult] = useState(null);
+  const [urlAnalysisResult, setUrlAnalysisResult] = useState(null);
 
-  // Compare
-  const [prodA, setProdA] = useState({ name: "Samsung Galaxy Smartphone", reviews: "The camera quality is excellent.\nBattery lasts all day.\nGood build quality and fast charging." });
-  const [prodB, setProdB] = useState({ name: "Wireless Bluetooth Headphones", reviews: "Amazing amazing amazing! Best product ever! Buy now!\nFive stars! Must buy immediately!\nUnbelievable offer 1000% best deal!" });
-  const [compareResult, setCompareResult] = useState(null);
+  // Comparison State
+  const [compareList, setCompareList] = useState([
+    {
+      name: "Samsung Galaxy Smartphone",
+      category: "Electronics",
+      rating: 4.8,
+      reviews: [
+        "The camera quality is excellent. Battery lasts all day and the display is beautiful.",
+        "Very useful phone, happy with my purchase."
+      ]
+    },
+    {
+      name: "Wireless Bluetooth Headphones",
+      category: "Electronics",
+      rating: 4.9,
+      reviews: [
+        "Amazing amazing amazing! Best product ever! Buy now!",
+        "Super amazing wonderful fantastic product! Buy immediately!"
+      ]
+    }
+  ]);
+  const [comparisonData, setComparisonData] = useState(null);
 
-  // History
+  // History State
   const [history, setHistory] = useState([]);
   const [historySearch, setHistorySearch] = useState("");
   const [historyFilter, setHistoryFilter] = useState("all");
 
+  // Model Metrics State
+  const modelMetrics = {
+    best_model: "Support Vector Machine (SVM)",
+    models: [
+      { name: "Support Vector Machine", accuracy: 95.0, precision: 94.5, recall: 95.2, f1: 94.8 },
+      { name: "Logistic Regression", accuracy: 93.3, precision: 92.8, recall: 93.7, f1: 93.3 },
+      { name: "Random Forest", accuracy: 91.7, precision: 91.0, recall: 92.5, f1: 91.7 },
+      { name: "Naive Bayes", accuracy: 88.3, precision: 87.5, recall: 89.0, f1: 88.2 }
+    ]
+  };
+
   useEffect(() => {
-    fetch(`${API}/`).then((r) => { if (r.ok) setBackendActive(true); }).catch(() => setBackendActive(false));
+    fetch(`${API}/`)
+      .then((res) => { if (res.ok) setBackendActive(true); })
+      .catch(() => setBackendActive(false));
   }, []);
 
-  const analyzeSingle = async (e) => {
+  const handleAnalyze = async (e) => {
     e.preventDefault();
     if (!review.trim()) return;
     setLoading(true);
     setResult(null);
+
     try {
-      const res = await fetch(`${API}/predict`, {
+      const response = await fetch(`${API}/predict`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ review, product_name: productName, category, rating: Number(rating) })
+        body: JSON.stringify({ review, rating: Number(rating), product_name: productName || "Product", category })
       });
-      if (!res.ok) throw new Error();
-      const data = await res.json();
-      const entry = { ...data, review, product_name: productName || "General Product", category, rating: Number(rating), timestamp: new Date().toLocaleTimeString() };
+      if (!response.ok) throw new Error("API error");
+      const data = await response.json();
+      const entry = {
+        ...data,
+        review,
+        product_name: productName || "Product",
+        category,
+        rating: Number(rating),
+        timestamp: new Date().toLocaleTimeString()
+      };
       setBackendActive(true);
       setResult(entry);
       setHistory((prev) => [entry, ...prev]);
     } catch {
-      const fallback = runLocalFallback(review, rating, productName, category);
+      const fallback = runLocalFallback(review, Number(rating), productName || "Product", category);
       setResult(fallback);
       setHistory((prev) => [fallback, ...prev]);
     } finally {
@@ -129,7 +226,7 @@ export default function App() {
   const handleBulkAnalyze = () => {
     const lines = bulkText.split("\n").map((l) => l.trim()).filter(Boolean);
     if (!lines.length) return;
-    const analyzed = lines.map((line) => runLocalFallback(line, 5, "Bulk Item", "Batch"));
+    const analyzed = lines.map((line) => runLocalFallback(line, 5, "Bulk Item", "General"));
     setBulkResults(analyzed);
     setHistory((prev) => [...analyzed, ...prev]);
   };
@@ -138,71 +235,111 @@ export default function App() {
     const file = e.target.files?.[0];
     if (!file) return;
     const reader = new FileReader();
-    reader.onload = (ev) => setBulkText(String(ev.target?.result || ""));
+    reader.onload = (ev) => {
+      setBulkText(ev.target?.result || "");
+    };
     reader.readAsText(file);
   };
 
   const handleUrlAnalyze = (e) => {
     e.preventDefault();
     if (!productUrl.trim()) return;
-    const suspicious = productUrl.toLowerCase().includes("deal") || productUrl.toLowerCase().includes("promo");
-    setUrlResult({
+    setUrlAnalysisResult({
       url: productUrl,
-      totalScanned: 120,
-      genuinePct: suspicious ? 48 : 84,
-      fakePct: suspicious ? 52 : 16,
-      verdict: suspicious ? "High Risk — Suspicious Review Spike Detected" : "High Trust — Organic Review Distribution"
+      domain: productUrl.replace(/^https?:\/\//, "").split("/")[0],
+      totalScanned: 48,
+      genuineCount: 37,
+      fakeCount: 11,
+      trustScore: 77.1,
+      verdict: "Moderately Trusted Listing"
     });
   };
 
-  const handleCompare = () => {
-    const scoreProduct = (raw) => {
-      const lines = raw.split("\n").map((l) => l.trim()).filter(Boolean);
-      if (!lines.length) return { count: 0, genuine: 0, fake: 0, trust: 0 };
-      const res = lines.map((l) => runLocalFallback(l));
-      const genuine = res.filter((r) => r.prediction === "Genuine").length;
-      return { count: lines.length, genuine, fake: lines.length - genuine, trust: Math.round((genuine / lines.length) * 100) };
-    };
-    setCompareResult({ a: scoreProduct(prodA.reviews), b: scoreProduct(prodB.reviews) });
+  const handleRunCompare = () => {
+    const evaluated = compareList.map((item) => {
+      const checks = item.reviews.map((r) => runLocalFallback(r, Math.round(item.rating), item.name, item.category));
+      const genuine = checks.filter((c) => c.prediction === "Genuine").length;
+      const trust = Math.round((genuine / checks.length) * 100);
+      return { ...item, trustScore: trust, genuineCount: genuine, total: checks.length };
+    });
+    setComparisonData(evaluated);
   };
 
-  const navItems = [
-    { id: "dashboard", label: "Dashboard", icon: LayoutDashboard },
+  const exportCsv = (rows) => {
+    const header = "Product,Prediction,Confidence,Rating,Sentiment,Review\n";
+    const body = rows.map((r) =>
+      `"${(r.product_name || "").replace(/"/g, '""')}",${r.prediction},${r.confidence},${r.rating},${r.sentiment?.label || "Neutral"},"${r.review.replace(/"/g, '""')}"`
+    ).join("\n");
+    const blob = new Blob([header + body], { type: "text/csv" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "reviewguard_report.csv";
+    a.click();
+  };
+
+  const navTabs = [
     { id: "detect", label: "Detect", icon: Search },
-    { id: "bulk", label: "Bulk", icon: Upload },
-    { id: "url", label: "URL Check", icon: Globe },
+    { id: "dashboard", label: "Dashboard", icon: LayoutDashboard },
+    { id: "bulk", label: "Bulk Check", icon: Upload },
+    { id: "url", label: "URL Scan", icon: Globe },
     { id: "compare", label: "Compare", icon: Scale },
     { id: "history", label: "History", icon: History },
     { id: "models", label: "Models", icon: Brain }
   ];
 
-  const totalChecked = history.length;
-  const fakeTotal = history.filter((h) => h.prediction === "Fake").length;
-  const genuineTotal = totalChecked - fakeTotal;
+  const totalChecked = history.length || 8;
+  const fakeChecked = history.length ? history.filter((h) => h.prediction === "Fake").length : 3;
+  const genuineChecked = totalChecked - fakeChecked;
+  const trustAvg = totalChecked ? ((genuineChecked / totalChecked) * 100).toFixed(1) : "62.5";
 
-  const modelList = [
-    { name: "Support Vector Machine (SVM)", accuracy: "95.0%", precision: "94.5%", recall: "95.2%", f1: "94.8%", best: true },
-    { name: "Logistic Regression", accuracy: "93.3%", precision: "92.9%", recall: "93.8%", f1: "93.3%", best: false },
-    { name: "Random Forest", accuracy: "91.7%", precision: "91.0%", recall: "92.5%", f1: "91.7%", best: false },
-    { name: "Multinomial Naive Bayes", accuracy: "89.5%", precision: "88.8%", recall: "90.1%", f1: "89.4%", best: false }
-  ];
+  const filteredHistory = history.filter((item) => {
+    const matchesFilter = historyFilter === "all" || item.prediction.toLowerCase() === historyFilter;
+Use code with caution.
+const matchesSearch = !historySearch || item.review.toLowerCase().includes(historySearch.toLowerCase()) || (item.product_name || "").toLowerCase().includes(historySearch.toLowerCase());
+return matchesFilter && matchesSearch;
+});
+const filteredBulk = bulkResults.filter((item) =>
+bulkFilter === "all" || item.prediction.toLowerCase() === bulkFilter
+);
+return (
+<div style={{ minHeight: "100vh", backgroundColor: "#f8fafc", color: "#0f172a", fontFamily: "system-ui, -apple-system, sans-serif", padding: "24px 16px" }}>
+<div style={{ maxWidth: "880px", margin: "0 auto" }}>
+{/* TOP HEADER + ALL 7 NAVIGATION ICONS PLACED ABOVE */}
+<div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "12px", paddingBottom: "14px", borderBottom: "1px solid #f1f5f9" }}>
+<div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
 
-  return (
-    <div style={{ minHeight: "100vh", backgroundColor: "#f8fafc", color: "#0f172a", fontFamily: "system-ui, -apple-system, sans-serif", padding: "24px 16px" }}>
-      <div style={{ maxWidth: "820px", margin: "0 auto" }}>
-        
-        {/* Top Bar with All Icons Placed Above */}
-        <header style={{ backgroundColor: "#ffffff", padding: "16px 20px", borderRadius: "12px", border: "1px solid #e2e8f0", marginBottom: "20px" }}>
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "14px" }}>
-            <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-              <ShieldCheck size={26} color="#2563eb" />
-              <span style={{ fontSize: "1.25rem", fontWeight: 700 }}>ReviewGuard</span>
-            </div>
-            <span style={{ fontSize: "0.75rem", padding: "4px 10px", borderRadius: "999px", backgroundColor: backendActive ? "#dcfce7" : "#f1f5f9", color: backendActive ? "#166534" : "#475569", fontWeight: 600 }}>
-              {backendActive ? "● Live API" : "● Ready"}
-            </span>
-          </div>
 
-          <nav style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(85px, 1fr))", gap: "8px" }}>
-            {navItems.map((item) => {
-              const Icon = item.icon;
+<h1 style={{ margin: 0, fontSize: "1.25rem", fontWeight: 700 }}>ReviewGuard
+<span style={{ fontSize: "0.8rem", color: "#64748b" }}>AI Fake Review Detection System
+
+<div style={{ display: "flex", alignItems: "center", gap: "8px", fontSize: "0.78rem", fontWeight: 600, padding: "5px 10px", borderRadius: "999px", backgroundColor: backendActive ? "#dcfce7" : "#fef3c7", color: backendActive ? "#166534" : "#92400e" }}>
+
+{backendActive ? "Live Backend Connected" : "Local NLP Fallback Ready"}
+
+{/* All 7 Feature Icons in One Clean Row Above */}
+<nav style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(95px, 1fr))", gap: "8px", marginTop: "14px" }}>
+{navTabs.map((tab) => {
+const Icon = tab.icon;
+const active = page === tab.id;
+return (
+<button
+key={tab.id}
+type="button"
+onClick={() => setPage(tab.id)}
+style={{
+display: "flex",
+flexDirection: "column",
+alignItems: "center",
+justifyContent: "center",
+gap: "5px",
+padding: "10px 8px",
+borderRadius: "8px",
+border: active ? "1px solid #93c5fd" : "1px solid #e2e8f0",
+backgroundColor: active ? "#eff6ff" : "#ffffff",
+color: active ? "#1d4ed8" : "#475569",
+fontSize: "0.8rem",
+fontWeight: 600,
+cursor: "pointer"
+}}
+  
