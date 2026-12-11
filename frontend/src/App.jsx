@@ -1,4 +1,13 @@
 import React, { useState } from "react";
+import {
+  ShieldCheck,
+  ShieldAlert,
+  Search,
+  History,
+  LayoutDashboard,
+  Sparkles,
+  Trash2
+} from "lucide-react";
 
 const API = import.meta.env.VITE_API_URL || "http://localhost:5000";
 
@@ -34,6 +43,8 @@ const runLocalFallback = (text, rating = 5) => {
   return {
     prediction: isFake ? "Fake" : "Genuine",
     confidence,
+    review: text,
+    rating,
     sentiment: {
       label: comp > 0.05 ? "Positive" : comp < -0.05 ? "Negative" : "Neutral"
     },
@@ -42,10 +53,12 @@ const runLocalFallback = (text, rating = 5) => {
 };
 
 export default function App() {
+  const [activeTab, setActiveTab] = useState("detect");
   const [loading, setLoading] = useState(false);
   const [review, setReview] = useState("");
   const [rating, setRating] = useState(5);
   const [result, setResult] = useState(null);
+  const [history, setHistory] = useState([]);
 
   const handleAnalyze = async (e) => {
     e.preventDefault();
@@ -63,15 +76,27 @@ export default function App() {
 
       if (!response.ok) throw new Error("Backend unavailable");
       const data = await response.json();
-      setResult(data);
+      const entry = { ...data, review, rating: Number(rating) };
+      setResult(entry);
+      setHistory((prev) => [entry, ...prev]);
     } catch {
-      setResult(runLocalFallback(review, Number(rating)));
+      const fallback = runLocalFallback(review, Number(rating));
+      setResult(fallback);
+      setHistory((prev) => [fallback, ...prev]);
     } finally {
       setLoading(false);
     }
   };
 
   const isFake = result?.prediction === "Fake";
+  const fakeCount = history.filter((item) => item.prediction === "Fake").length;
+  const genuineCount = history.filter((item) => item.prediction === "Genuine").length;
+
+  const navItems = [
+    { id: "detect", label: "Detect", icon: Search },
+    { id: "history", label: "History", icon: History },
+    { id: "summary", label: "Summary", icon: LayoutDashboard }
+  ];
 
   return (
     <div style={{
@@ -79,158 +104,160 @@ export default function App() {
       backgroundColor: "#f8fafc",
       color: "#0f172a",
       fontFamily: "system-ui, -apple-system, sans-serif",
-      padding: "48px 16px"
+      padding: "32px 16px"
     }}>
-      <div style={{ maxWidth: "560px", margin: "0 auto" }}>
+      <div style={{ maxWidth: "600px", margin: "0 auto" }}>
         
-        {/* Minimal Title */}
-        <header style={{ marginBottom: "24px" }}>
-          <h1 style={{ margin: "0 0 4px 0", fontSize: "1.5rem", fontWeight: 700 }}>
-            ReviewGuard
-          </h1>
-          <p style={{ margin: 0, fontSize: "0.9rem", color: "#64748b" }}>
-            Check whether a product review is genuine or fake.
-          </p>
-        </header>
-
-        {/* Simple Form */}
-        <form onSubmit={handleAnalyze} style={{
+        {/* Top Header & Icon Bar Placed Above */}
+        <header style={{
           backgroundColor: "#ffffff",
-          padding: "20px",
-          borderRadius: "10px",
-          border: "1px solid #e2e8f0"
+          padding: "16px 20px",
+          borderRadius: "12px",
+          border: "1px solid #e2e8f0",
+          marginBottom: "20px",
+          display: "flex",
+          justifyContent: "space-between",
+          alignItems: "center",
+          flexWrap: "wrap",
+          gap: "12px"
         }}>
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "10px" }}>
-            <label style={{ fontWeight: 600, fontSize: "0.9rem" }}>Review Text</label>
-            <div style={{ display: "flex", gap: "6px" }}>
-              <button
-                type="button"
-                onClick={() => {
-                  setRating(4);
-                  setReview("I bought these linen pants for daily wear. They fit true to size at the waist and feel breathable, though they wrinkle slightly after sitting.");
-                  setResult(null);
-                }}
-                style={{ fontSize: "0.75rem", padding: "4px 8px", borderRadius: "6px", border: "1px solid #cbd5e1", background: "#f8fafc", cursor: "pointer" }}
-              >
-                Sample: Genuine
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setRating(5);
-                  setReview("OMG BEST PANTS EVER!! 100% MUST BUY RIGHT NOW!! Super amazing wonderful quality, buy immediately!!");
-                  setResult(null);
-                }}
-                style={{ fontSize: "0.75rem", padding: "4px 8px", borderRadius: "6px", border: "1px solid #cbd5e1", background: "#f8fafc", cursor: "pointer" }}
-              >
-                Sample: Fake
-              </button>
-            </div>
+          <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
+            <ShieldCheck size={26} color="#2563eb" />
+            <span style={{ fontSize: "1.25rem", fontWeight: 700 }}>ReviewGuard</span>
           </div>
 
-          <textarea
-            rows={5}
-            value={review}
-            onChange={(e) => setReview(e.target.value)}
-            placeholder="Paste a customer review here..."
-            required
-            style={{
-              width: "100%",
-              padding: "12px",
-              borderRadius: "8px",
-              border: "1px solid #cbd5e1",
-              fontSize: "0.95rem",
-              lineHeight: 1.5,
-              resize: "vertical",
-              boxSizing: "border-box",
-              marginBottom: "14px"
-            }}
-          />
-
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "10px" }}>
-            <select
-              value={rating}
-              onChange={(e) => setRating(e.target.value)}
-              style={{
-                padding: "9px 12px",
-                borderRadius: "8px",
-                border: "1px solid #cbd5e1",
-                backgroundColor: "#fff",
-                fontSize: "0.9rem"
-              }}
-            >
-              <option value={5}>5 Stars</option>
-              <option value={4}>4 Stars</option>
-              <option value={3}>3 Stars</option>
-              <option value={2}>2 Stars</option>
-              <option value={1}>1 Star</option>
-            </select>
-
-            <div style={{ display: "flex", gap: "8px" }}>
-              {review && (
+          {/* All Navigation Icons Placed Above */}
+          <nav style={{ display: "flex", gap: "8px" }}>
+            {navItems.map((item) => {
+              const Icon = item.icon;
+              const isActive = activeTab === item.id;
+              return (
                 <button
+                  key={item.id}
                   type="button"
-                  onClick={() => { setReview(""); setResult(null); }}
+                  onClick={() => setActiveTab(item.id)}
                   style={{
-                    padding: "9px 14px",
+                    display: "flex",
+                    flexDirection: "column",
+                    alignItems: "center",
+                    gap: "4px",
+                    padding: "8px 14px",
                     borderRadius: "8px",
-                    border: "1px solid #cbd5e1",
-                    backgroundColor: "#fff",
-                    color: "#475569",
+                    border: isActive ? "1px solid #bfdbfe" : "1px solid transparent",
+                    backgroundColor: isActive ? "#eff6ff" : "transparent",
+                    color: isActive ? "#2563eb" : "#64748b",
+                    fontSize: "0.75rem",
+                    fontWeight: 600,
                     cursor: "pointer"
                   }}
                 >
-                  Clear
+                  <Icon size={18} />
+                  <span>{item.label}</span>
                 </button>
-              )}
-              <button
-                type="submit"
-                disabled={loading || !review.trim()}
+              );
+            })}
+          </nav>
+        </header>
+
+        {/* TAB 1: DETECT */}
+        {activeTab === "detect" && (
+          <>
+            <form onSubmit={handleAnalyze} style={{
+              backgroundColor: "#ffffff",
+              padding: "20px",
+              borderRadius: "12px",
+              border: "1px solid #e2e8f0"
+            }}>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "10px" }}>
+                <label style={{ fontWeight: 600, fontSize: "0.9rem" }}>Review Text</label>
+                <div style={{ display: "flex", gap: "6px" }}>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setRating(4);
+                      setReview("I bought these linen pants for daily wear. They fit true to size at the waist and feel breathable, though they wrinkle slightly after sitting.");
+                      setResult(null);
+                    }}
+                    style={{ display: "flex", alignItems: "center", gap: "4px", fontSize: "0.75rem", padding: "4px 8px", borderRadius: "6px", border: "1px solid #cbd5e1", background: "#f8fafc", cursor: "pointer" }}
+                  >
+                    <Sparkles size={12} /> Genuine Sample
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setRating(5);
+                      setReview("OMG BEST PANTS EVER!! 100% MUST BUY RIGHT NOW!! Super amazing wonderful quality, buy immediately!!");
+                      setResult(null);
+                    }}
+                    style={{ display: "flex", alignItems: "center", gap: "4px", fontSize: "0.75rem", padding: "4px 8px", borderRadius: "6px", border: "1px solid #cbd5e1", background: "#f8fafc", cursor: "pointer" }}
+                  >
+                    <Sparkles size={12} /> Fake Sample
+                  </button>
+                </div>
+              </div>
+
+              <textarea
+                rows={5}
+                value={review}
+                onChange={(e) => setReview(e.target.value)}
+                placeholder="Paste a customer review here..."
+                required
                 style={{
-                  padding: "9px 18px",
+                  width: "100%",
+                  padding: "12px",
                   borderRadius: "8px",
-                  border: "none",
-                  backgroundColor: "#2563eb",
-                  color: "#ffffff",
-                  fontWeight: 600,
-                  fontSize: "0.9rem",
-                  cursor: loading ? "not-allowed" : "pointer",
-                  opacity: loading || !review.trim() ? 0.6 : 1
+                  border: "1px solid #cbd5e1",
+                  fontSize: "0.95rem",
+                  lineHeight: 1.5,
+                  resize: "vertical",
+                  boxSizing: "border-box",
+                  marginBottom: "14px"
                 }}
-              >
-                {loading ? "Checking..." : "Check Review"}
-              </button>
-            </div>
-          </div>
-        </form>
+              />
 
-        {/* Simple Result Box */}
-        {result && (
-          <div style={{
-            marginTop: "20px",
-            padding: "20px",
-            borderRadius: "10px",
-            backgroundColor: isFake ? "#fef2f2" : "#f0fdf4",
-            border: `1px solid ${isFake ? "#fecaca" : "#bbf7d0"}`
-          }}>
-            <div style={{ fontWeight: 700, fontSize: "1.15rem", color: isFake ? "#991b1b" : "#166534", marginBottom: "4px" }}>
-              {isFake ? "! Likely Fake Review" : "✓ Genuine Review"}
-            </div>
-            <div style={{ fontSize: "0.875rem", color: "#475569", marginBottom: "12px" }}>
-              Confidence: <strong>{Number(result.confidence).toFixed(1)}%</strong> · Sentiment: <strong>{result.sentiment?.label || "Neutral"}</strong>
-            </div>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "10px" }}>
+                <select
+                  value={rating}
+                  onChange={(e) => setRating(e.target.value)}
+                  style={{
+                    padding: "9px 12px",
+                    borderRadius: "8px",
+                    border: "1px solid #cbd5e1",
+                    backgroundColor: "#fff",
+                    fontSize: "0.9rem"
+                  }}
+                >
+                  <option value={5}>5 Stars</option>
+                  <option value={4}>4 Stars</option>
+                  <option value={3}>3 Stars</option>
+                  <option value={2}>2 Stars</option>
+                  <option value={1}>1 Star</option>
+                </select>
 
-            {result.explanation?.reasons?.length > 0 && (
-              <ul style={{ margin: 0, paddingLeft: "18px", fontSize: "0.875rem", color: "#334155", lineHeight: 1.6 }}>
-                {result.explanation.reasons.map((reason, idx) => (
-                  <li key={idx}>{reason}</li>
-                ))}
-              </ul>
-            )}
-          </div>
-        )}
-
-      </div>
-    </div>
-  );
-}
+                <div style={{ display: "flex", gap: "8px" }}>
+                  {review && (
+                    <button
+                      type="button"
+                      onClick={() => { setReview(""); setResult(null); }}
+                      style={{
+                        padding: "9px 14px",
+                        borderRadius: "8px",
+                        border: "1px solid #cbd5e1",
+                        backgroundColor: "#fff",
+                        color: "#475569",
+                        cursor: "pointer"
+                      }}
+                    >
+                      Clear
+                    </button>
+                  )}
+                  <button
+                    type="submit"
+                    disabled={loading || !review.trim()}
+                    style={{
+                      padding: "9px 18px",
+                      borderRadius: "8px",
+                      border: "none",
+                      backgroundColor: "#2563eb",
+                      color: "#ffffff",
+                      fontWeight: 600,
