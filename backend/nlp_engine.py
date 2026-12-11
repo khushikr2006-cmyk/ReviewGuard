@@ -128,7 +128,8 @@ def explain_prediction(text: str, prediction: str, confidence: float, rating: in
     if repeated_words:
         reasons.append(f"Excessive word repetition detected: '{', '.join(repeated_words[:3])}' appears abnormally frequently.")
     if matched_patterns:
-        reasons.append(f"Contains high-urgency promotional phrasing: {', '.join([f'\"{p}\"' for p in matched_patterns[:3]])}.")
+       quoted_patterns = ', '.join([f'"{p}"' for p in matched_patterns[:3]])
+reasons.append(f"Contains high-urgency promotional phrasing: {quoted_patterns}.")
     if exclamations >= 3:
         reasons.append(f"Unnatural punctuation density ({exclamations} exclamation marks) characteristic of artificial hype.")
     if caps_ratio > 25 and word_count > 3:
