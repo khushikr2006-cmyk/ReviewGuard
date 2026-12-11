@@ -1,0 +1,2 @@
+# Directory for trained ML model and vectorizer artifacts (.pkl)
+# Generated automatically by running `python train_model.py`

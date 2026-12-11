@@ -1,0 +1,27 @@
+services:
+  # Backend Python Flask API
+  - type: web
+    name: reviewguard-api
+    runtime: python
+    buildCommand: "pip install -r requirements.txt && python train_model.py"
+    startCommand: "gunicorn --bind 0.0.0.0:$PORT app:app --workers 2 --threads 4 --timeout 120"
+    rootDir: backend
+    envVars:
+      - key: FLASK_ENV
+        value: production
+      - key: ALLOWED_ORIGINS
+        value: "*"
+
+  # Frontend React SPA
+  - type: web
+    name: reviewguard-web
+    runtime: static
+    buildCommand: "npm install && npm run build"
+    staticPublishPath: ./dist
+    rootDir: frontend
+    envVars:
+      - key: VITE_API_URL
+        fromService:
+          type: web
+          name: reviewguard-api
+          property: host

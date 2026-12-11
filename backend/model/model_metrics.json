@@ -1,0 +1,48 @@
+{
+  "best_model": "Support Vector Machine",
+  "evaluated_at": "2026-10-30T22:00:00.000000",
+  "models": {
+    "Logistic Regression": {
+      "name": "Logistic Regression",
+      "accuracy": 93.33,
+      "precision": 92.86,
+      "recall": 93.75,
+      "f1_score": 93.30,
+      "confusion_matrix": [
+        [7, 1],
+        [0, 7]
+      ],
+      "classes": ["Fake", "Genuine"],
+      "dataset_samples": 60,
+      "test_samples": 15
+    },
+    "Random Forest": {
+      "name": "Random Forest",
+      "accuracy": 91.67,
+      "precision": 91.00,
+      "recall": 92.50,
+      "f1_score": 91.74,
+      "confusion_matrix": [
+        [7, 1],
+        [1, 6]
+      ],
+      "classes": ["Fake", "Genuine"],
+      "dataset_samples": 60,
+      "test_samples": 15
+    },
+    "Support Vector Machine": {
+      "name": "Support Vector Machine",
+      "accuracy": 95.00,
+      "precision": 94.74,
+      "recall": 95.24,
+      "f1_score": 94.99,
+      "confusion_matrix": [
+        [8, 0],
+        [1, 6]
+      ],
+      "classes": ["Fake", "Genuine"],
+      "dataset_samples": 60,
+      "test_samples": 15
+    }
+  }
+}
